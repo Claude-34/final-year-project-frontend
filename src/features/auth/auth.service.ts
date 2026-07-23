@@ -11,9 +11,11 @@ const USER_KEY = 'auth_user_json';
 
 export async function loginWithPassword(payload: LoginPayload): Promise<AuthSession> {
   if (!isValidEmail(payload.email)) throw new Error('Invalid email');
-  if (!minLength(payload.password, 6)) throw new Error('Password too short');
+  if (!minLength(payload.password, 6)) throw new Error('Password too short');  
 
   if (!appConfig.apiBaseUrl) {
+    console.log("Demo Login");
+    
     const session: AuthSession = {
       token: 'demo-token',
       user: {

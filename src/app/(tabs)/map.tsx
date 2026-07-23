@@ -24,6 +24,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { ThemeColors } from '@/theme/palettes';
 import { spacing } from '@/theme/spacing';
 import type { Severity } from '@/types/pothole';
+import { listReports } from '@/features/reports/reports.service';
 
 const DEFAULT_REGION: Region = {
   latitude: 37.7749,
@@ -47,54 +48,54 @@ type MapPin = {
 function seedPins(lat: number, lng: number, t: TranslateFn): MapPin[] {
   const d = 0.012;
   return [
-    {
-      id: 'p1',
-      latitude: lat + d * 0.6,
-      longitude: lng + d * 0.4,
-      severity: 'high',
-      title: t('map.pin.highTitle'),
-      description: t('map.pin.highDesc1'),
-    },
-    {
-      id: 'p2',
-      latitude: lat - d * 0.5,
-      longitude: lng + d * 0.2,
-      severity: 'medium',
-      title: t('map.pin.mediumTitle'),
-      description: t('map.pin.mediumDesc1'),
-    },
-    {
-      id: 'p3',
-      latitude: lat + d * 0.15,
-      longitude: lng - d * 0.55,
-      severity: 'low',
-      title: t('map.pin.lowTitle'),
-      description: t('map.pin.lowDesc'),
-    },
-    {
-      id: 'p4',
-      latitude: lat + d * 0.28,
-      longitude: lng + d * 0.08,
-      severity: 'high',
-      title: t('map.pin.highTitle'),
-      description: t('map.pin.highDesc2'),
-    },
-    {
-      id: 'p5',
-      latitude: lat + d * 0.42,
-      longitude: lng + d * 0.18,
-      severity: 'medium',
-      title: t('map.pin.mediumTitle'),
-      description: t('map.pin.mediumDesc2'),
-    },
-    {
-      id: 'p6',
-      latitude: lat + d * 0.35,
-      longitude: lng + d * 0.28,
-      severity: 'high',
-      title: t('map.pin.highTitle'),
-      description: t('map.pin.highDesc2'),
-    },
+    // {
+    //   id: 'p1',
+    //   latitude: lat + d * 0.6,
+    //   longitude: lng + d * 0.4,
+    //   severity: 'high',
+    //   title: t('map.pin.highTitle'),
+    //   description: t('map.pin.highDesc1'),
+    // },
+    // {
+    //   id: 'p2',
+    //   latitude: lat - d * 0.5,
+    //   longitude: lng + d * 0.2,
+    //   severity: 'medium',
+    //   title: t('map.pin.mediumTitle'),
+    //   description: t('map.pin.mediumDesc1'),
+    // },
+    // {
+    //   id: 'p3',
+    //   latitude: lat + d * 0.15,
+    //   longitude: lng - d * 0.55,
+    //   severity: 'low',
+    //   title: t('map.pin.lowTitle'),
+    //   description: t('map.pin.lowDesc'),
+    // },
+    // {
+    //   id: 'p4',
+    //   latitude: lat + d * 0.28,
+    //   longitude: lng + d * 0.08,
+    //   severity: 'high',
+    //   title: t('map.pin.highTitle'),
+    //   description: t('map.pin.highDesc2'),
+    // },
+    // {
+    //   id: 'p5',
+    //   latitude: lat + d * 0.42,
+    //   longitude: lng + d * 0.18,
+    //   severity: 'medium',
+    //   title: t('map.pin.mediumTitle'),
+    //   description: t('map.pin.mediumDesc2'),
+    // },
+    // {
+    //   id: 'p6',
+    //   latitude: lat + d * 0.35,
+    //   longitude: lng + d * 0.28,
+    //   severity: 'high',
+    //   title: t('map.pin.highTitle'),
+    //   description: t('map.pin.highDesc2'),
+    // },
   ];
 }
 
@@ -152,6 +153,8 @@ export default function MapScreen() {
   const [avoidSeverePotholes, setAvoidSeverePotholes] = useState(false);
   const [destination, setDestination] = useState<LatLng | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
+  const [reports, setReports] = useState<Awaited<ReturnType<typeof listReports>> | null>(null);
+
 
   const mapRef = useRef<MapView>(null);
   const lastCamAt = useRef(0);
@@ -181,11 +184,28 @@ export default function MapScreen() {
     return DEFAULT_REGION;
   }, [coords, followWhileDriving]);
 
-  const pins = useMemo(() => {
-    const lat = coords?.latitude ?? DEFAULT_REGION.latitude;
-    const lng = coords?.longitude ?? DEFAULT_REGION.longitude;
-    return seedPins(lat, lng, t);
-  }, [coords, t]);
+  // const pins = useMemo(() => {
+  //   const lat = coords?.latitude ?? DEFAULT_REGION.latitude;
+  //   const lng = coords?.longitude ?? DEFAULT_REGION.longitude;
+  //   return seedPins(lat, lng, t);
+  // }, [coords, t]);
+
+    const pins = useMemo(() => {
+      if (reports?.length) {
+        return reports.map((report) => ({
+          id: report.id,
+          latitude: report.latitude,
+          longitude: report.longitude,
+          severity: report.severity,
+          title: report.address ?? `Pothole ${report.id}`,
+          description: report.notes ?? report.damageKind ?? '',
+        }));
+      }
+
+      const lat = coords?.latitude ?? DEFAULT_REGION.latitude;
+      const lng = coords?.longitude ?? DEFAULT_REGION.longitude;
+      return seedPins(lat, lng, t);
+  }, [coords, reports, t]);
 
   const potholesForRouting = useMemo(
     () =>
@@ -215,6 +235,21 @@ export default function MapScreen() {
     }
     return best;
   }, [coords, followWhileDriving, pins]);
+
+  const getReports = async () => {
+    try {
+      const reports = await listReports();
+      setReports(reports);
+      console.log('Reports:', reports);
+    } catch (error) {
+      console.error('Error fetching reports:', error);
+    }
+  };
+
+  useEffect(() => {
+    getReports();
+  }, [])
+  
 
   useEffect(() => {
     if (!destination || !selectedRouteId || routeOptions.length === 0) return;
